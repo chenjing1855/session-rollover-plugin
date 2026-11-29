@@ -3,10 +3,13 @@
   const toggle = document.getElementById('toggle');
   const refresh = document.getElementById('refresh');
   let enabled = true;
-  const call = (handler, args) => window.aicode.invoke('ui.status', args).then(x => x);
+  const bridge = () => {
+    if (!window.aicode) throw new Error('页面桥未加载：缺少 /__aicode/aicode.js');
+    return window.aicode;
+  };
   async function load() {
     try {
-      const state = await window.aicode.invoke('ui.status', {});
+      const state = await bridge().invoke('ui.status', {});
       enabled = state.enabled;
       toggle.textContent = enabled ? '停用自动续接' : '启用自动续接';
       const records = Array.isArray(state.records) ? state.records : [];
@@ -18,7 +21,7 @@
   }
   toggle.addEventListener('click', async () => {
     try {
-      const next = await window.aicode.invoke('ui.toggle', {enabled: !enabled});
+      const next = await bridge().invoke('ui.toggle', {enabled: !enabled});
       enabled = next.enabled;
       await load();
     } catch (e) { status.textContent = '保存失败：' + (e.message || e); }

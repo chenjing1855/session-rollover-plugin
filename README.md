@@ -7,6 +7,7 @@ AiCode 插件，在供应商会话达到轮数上限并结束运行时，创建�
 运行测试：
 
 ```sh
+node tests/config-page.test.js
 node tests/test.js
 node tests/provider-limit.test.js
 node tests/plan-mode.test.js

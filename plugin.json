@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "local.session-rollover",
   "name": { "zh-CN": "会话自动续接", "default": "Session Rollover" },
-  "version": "1.0.2",
+  "version": "1.0.3",
   "publisher": "local",
   "repository": "https://github.com/chenjing1855/session-rollover-plugin",
   "description": {
