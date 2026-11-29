@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>会话自动续接</title>
+  <style>
+    :root { color-scheme: light dark; font-family: sans-serif; }
+    body { margin: 0; padding: 20px; background: #f7f7f7; color: #222; }
+    @media (prefers-color-scheme: dark) { body { background: #171717; color: #eee; } }
+    main { max-width: 680px; margin: auto; }
+    h1 { font-size: 22px; }
+    p { line-height: 1.6; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; cursor: pointer; }
+    #toggle { background: #2563eb; color: white; }
+    #refresh { margin-left: 8px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: rgba(128,128,128,.14); padding: 12px; border-radius: 8px; }
+    .muted { opacity: .75; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>会话自动续接</h1>
+    <p>当主会话因供应商返回“当前会话模型已回复 100 轮，达到上限”而失败时，插件会创建新会话，读取旧会话消息，保存交接归档，并提交继续任务。</p>
+    <p class="muted">不会调用摘要模型。续接会话固定为 PLAN（P），先分析并提交方案；实施前需批准退出 PLAN。工具授权仍由宿主控制。聊天页不可用、队列已满或上限错误无法确认时，插件会记录失败而不重复发送。</p>
+    <button id="toggle">读取状态</button><button id="refresh">刷新</button>
+    <pre id="status">加载中…</pre>
+  </main>
+  <script src="config.js"></script>
+</body>
+</html>

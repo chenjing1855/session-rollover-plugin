@@ -1,0 +1,22 @@
+{
+  "manifestVersion": 1,
+  "id": "local.session-rollover",
+  "name": { "zh-CN": "会话自动续接", "default": "Session Rollover" },
+  "version": "1.0.2",
+  "publisher": "local",
+  "repository": "https://github.com/chenjing1855/session-rollover-plugin",
+  "description": {
+    "zh-CN": "检测供应商会话轮数上限错误，自动创建新会话并发送任务交接记录继续执行。不会调用摘要模型；失败状态和防重复记录保存在插件数据区。",
+    "default": "Creates a new chat and sends a local handoff when a provider conversation turn limit stops the main session. No summarization model is used."
+  },
+  "license": "MIT",
+  "icon": "history",
+  "engines": { "pluginApi": "^1.0.0" },
+  "runtime": { "type": "javascript", "entry": "dist/main.js", "resident": true },
+  "configPage": "pages/config.html",
+  "contributes": {
+    "hooks": [
+      { "id": "run_finished", "event": "agent.run.finished", "handler": "hooks.finished" }
+    ]
+  }
+}
