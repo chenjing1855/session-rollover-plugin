@@ -126,15 +126,16 @@ async function check(name, fn) {
     assert.equal(count(f, 'host.chat.createSession'), 1);
     return {rounds: 100, created: 1, duplicateSkips: 99};
   });
-  await check('100 consecutive chain attempts stop at configured chain cap', async () => {
-    const f = fixture(); f.add('chain'); let current = 'chain', queued = 0, skipped = 0;
+  await check('100 confirmed limit errors continue regardless of tool progress or chain length', async () => {
+    const f = fixture(); f.add('chain'); let current = 'chain', queued = 0;
     for (let i = 1; i <= 100; i++) {
-      const r = await f.controller.handle('hooks.finished', event(current, 'error', i));
-      if (r.phase === 'queued') { current = r.target; queued++; }
-      else { assert.equal(r.skipped, '续接链已达到安全上限'); skipped++; }
+      const r = await f.controller.handle('hooks.finished', {...event(current, 'error', i), toolCalls: 0});
+      assert.equal(r.phase, 'queued'); current = r.target; queued++;
     }
-    assert.equal(queued, 3); assert.equal(skipped, 97);
-    return {rounds: 100, queued, chainCapSkips: skipped};
+    assert.equal(queued, 100);
+    const records = JSON.parse(f.files.get('data://state.json')).records;
+    assert.equal(records.at(-1).chain, 100);
+    return {rounds: 100, queued, lastChain: records.at(-1).chain};
   });
   report.finishedAt = new Date().toISOString();
   report.passed = true;

@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "local.session-rollover",
   "name": { "zh-CN": "会话自动续接", "default": "Session Rollover" },
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publisher": "local",
   "repository": "https://github.com/chenjing1855/session-rollover-plugin",
   "description": {
@@ -16,6 +16,7 @@
   "configPage": "pages/config.html",
   "contributes": {
     "hooks": [
+      { "id": "request_finished", "event": "agent.request.finished", "handler": "hooks.requestFinished" },
       { "id": "run_finished", "event": "agent.run.finished", "handler": "hooks.finished" }
     ]
   }

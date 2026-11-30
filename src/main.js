@@ -24,8 +24,11 @@ function packet(messages, source, archive, mode) {
   ].join('\n\n').slice(0, 32000);
 }
 
-function createController(host) {
+function createController(host, {idleDelayMs = 250, maxIdleChecks = 20} = {}) {
   let queue = Promise.resolve();
+  const deferred = new Map();
+  const requestErrors = new Map();
+  const eventKey = a => JSON.stringify([a.sessionId, a.runId]);
   async function load() {
     try {
       const s = JSON.parse((await host('host.fs.read', {path: STATE})).content);
@@ -45,19 +48,46 @@ function createController(host) {
   async function notify(body) {
     try { await host('host.notify', {title: '自动续会话', body: body.slice(0, 1000)}); } catch {}
   }
-  async function rollover(a) {
-    if (a.scope !== 'main' || a.status !== 'error' || !a.sessionId || !a.runId) return {skipped: '非主会话上限错误事件'};
+  async function rollover(a, attempt = 0, expectedStart) {
+    if (a.scope !== 'main' || !['error', 'success'].includes(a.status) || !a.sessionId || !a.runId || (a.status !== 'error' && !requestErrors.has(eventKey(a)))) return {skipped: '非主会话上限错误事件'};
     const s = await load();
     if (!s.enabled) return {skipped: 'disabled'};
     if (s.records.some(r => r.source === a.sessionId && r.runId === a.runId)) return {skipped: '此次运行已有交接记录'};
+    const key = eventKey(a);
+    if (attempt === 0 && deferred.has(key)) return {pending: '等待宿主结束本轮运行'};
+    const evidence = requestErrors.get(key);
+    expectedStart = expectedStart ?? evidence?.startedAt;
     const {run} = await host('host.chat.getRunState', {sessionId: a.sessionId});
-    if (!run || run.running || run.status === 'cancelled' || !limitError(run.error)) return {skipped: '未确认轮数上限错误或会话正在运行'};
+    if (!run || run.status === 'cancelled') return {skipped: '未确认轮数上限错误或会话正在运行'};
+    if (expectedStart != null && run.startedAt != null && expectedStart !== run.startedAt) {
+      return {skipped: '原运行已被新运行替代'};
+    }
+    if (run.running) {
+      if (attempt >= maxIdleChecks) {
+        s.lastCheck = {sessionId: a.sessionId, runId: a.runId, reason: '等待宿主结束超时', checkedAt: Date.now()};
+        await save(s);
+        await notify('自动续接等待宿主结束超时，未创建新会话。请在配置页查看检查记录。');
+        return {skipped: s.lastCheck.reason};
+      }
+      // 结束钩子可能早于宿主 idle 状态；先返回钩子，再复查，避免相互等待。
+      const timer = setTimeout(() => {
+        deferred.delete(key);
+        serial(() => rollover(a, attempt + 1, expectedStart ?? run.startedAt)).catch(async e => {
+          try {
+            const latest = await load();
+            latest.lastCheck = {sessionId: a.sessionId, runId: a.runId, reason: String(e.message || e), checkedAt: Date.now()};
+            await save(latest);
+          } catch {}
+          await notify('自动续接复查失败：' + String(e.message || e));
+        });
+      }, idleDelayMs);
+      deferred.set(key, timer);
+      return {pending: '等待宿主结束本轮运行'};
+    }
+    if (!limitError(run.error) && !limitError(evidence?.error)) return {skipped: '未确认轮数上限错误或会话正在运行'};
+    requestErrors.delete(key);
     const parent = s.records.find(r => r.target === a.sessionId);
     const chain = parent ? Number(parent.chain || 1) + 1 : 1;
-    if (parent && (chain > 3 || !(a.toolCalls > 0))) {
-      await notify('续接会话再次达到上限，已停止自动创建，避免循环。请检查供应商限制。');
-      return {skipped: '续接链已达到安全上限'};
-    }
     if (s.records.length >= 500) throw new Error('已达 500 条交接记录，请导出并清理插件数据后再启用');
     const r = {source: a.sessionId, runId: a.runId, chain, phase: 'reading', createdAt: Date.now(), archives: []};
     s.records.push(r);
@@ -122,6 +152,16 @@ function createController(host) {
   }
   return {
     handle: (handler, args = {}) => serial(async () => {
+      if (handler === 'hooks.requestFinished') {
+        if (args.scope !== 'main' || args.status !== 'error' || !args.sessionId || !args.runId || !limitError(args.errorCode)) {
+          return {skipped: '非主会话上限错误事件'};
+        }
+        const {run} = await host('host.chat.getRunState', {sessionId: args.sessionId});
+        const key = eventKey(args);
+        requestErrors.set(key, {error: args.errorCode, startedAt: run?.running ? run.startedAt : undefined});
+        if (requestErrors.size > 500) requestErrors.delete(requestErrors.keys().next().value);
+        return {observed: '轮数上限错误已保存'};
+      }
       if (handler === 'hooks.finished') return rollover(args);
       if (handler === 'ui.status') return load();
       if (handler === 'ui.toggle') {

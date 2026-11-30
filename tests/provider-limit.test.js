@@ -40,12 +40,12 @@ const messages = Array.from({length: 100}, (_, i) => [
   assert.deepEqual(second, {source: 'continued-1', target: 'continued-2', phase: 'queued'});
   const third = await controller.handle('hooks.finished', event('continued-2'));
   assert.deepEqual(third, {source: 'continued-2', target: 'continued-3', phase: 'queued'});
-  const fourth = await controller.handle('hooks.finished', event('continued-3'));
-  assert.equal(fourth.skipped, '续接链已达到安全上限');
-  assert.equal(calls.filter(x => x.method === 'host.chat.createSession').length, 3);
+  const fourth = await controller.handle('hooks.finished', {...event('continued-3'), toolCalls: 0});
+  assert.deepEqual(fourth, {source: 'continued-3', target: 'continued-4', phase: 'queued'});
+  assert.equal(calls.filter(x => x.method === 'host.chat.createSession').length, 4);
 
   const state = JSON.parse(files.get('data://state.json'));
-  assert.equal(state.records.length, 3);
-  assert.deepEqual(state.records.map(x => x.chain), [1, 2, 3]);
-  console.log('pass: 100-round limit -> 3 queued continuations -> loop guard');
+  assert.equal(state.records.length, 4);
+  assert.deepEqual(state.records.map(x => x.chain), [1, 2, 3, 4]);
+  console.log('pass: each confirmed 100-round limit queues a continuation, including zero-tool fourth run');
 })();

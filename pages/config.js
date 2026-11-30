@@ -13,7 +13,8 @@
       enabled = state.enabled;
       toggle.textContent = enabled ? '停用自动续接' : '启用自动续接';
       const records = Array.isArray(state.records) ? state.records : [];
-      status.textContent = `状态：${enabled ? '已启用' : '已停用'}\n交接记录：${records.length}\n\n` +
+      status.textContent = `状态：${enabled ? '已启用' : '已停用'}\n交接记录：${records.length}\n` +
+        (state.lastCheck ? `最近检查：${state.lastCheck.reason}\n` : '') + '\n' +
         records.slice(-10).map(r => `${new Date(r.createdAt).toLocaleString()}  ${r.source} → ${r.target || '未创建'}  ${r.phase}${r.error ? `\n错误：${r.error}` : ''}`).join('\n');
     } catch (e) {
       status.textContent = '读取失败：' + (e.message || e);
